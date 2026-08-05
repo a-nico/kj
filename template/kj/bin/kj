@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+
+fail() {
+    printf 'kj: %s\n' "$1" >&2
+    exit 1
+}
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+project_root=$(CDPATH= cd -- "$script_dir/../.." && pwd -P)
+
+resolve_python() {
+    candidate=$1
+
+    case "$candidate" in
+        */*)
+            case "$candidate" in
+                /*) resolved=$candidate ;;
+                *) resolved=$project_root/$candidate ;;
+            esac
+            [ -x "$resolved" ] || return 1
+            printf '%s\n' "$resolved"
+            ;;
+        *)
+            resolved=$(command -v "$candidate" 2>/dev/null) || return 1
+            [ -x "$resolved" ] || return 1
+            printf '%s\n' "$resolved"
+            ;;
+    esac
+}
+
+python_supported() {
+    "$1" -c 'import sys; raise SystemExit(sys.version_info < (3, 10))' \
+        >/dev/null 2>&1
+}
+
+python_bin=
+attempted=
+
+if [ -n "${KJ_PYTHON:-}" ]; then
+    python_bin=$(resolve_python "$KJ_PYTHON") ||
+        fail "KJ_PYTHON is missing or not executable: $KJ_PYTHON"
+    python_supported "$python_bin" ||
+        fail "KJ_PYTHON must be Python 3.10 or newer: $python_bin"
+else
+    for candidate in "$project_root/.venv/bin/python" python3; do
+        if [ -n "$attempted" ]; then
+            attempted="$attempted, $candidate"
+        else
+            attempted=$candidate
+        fi
+        resolved=$(resolve_python "$candidate" || true)
+        if [ -n "$resolved" ] && python_supported "$resolved"; then
+            python_bin=$resolved
+            break
+        fi
+    done
+    [ -n "$python_bin" ] ||
+        fail "Python 3.10 or newer not found; attempted: $attempted"
+fi
+
+cd "$project_root"
+exec "$python_bin" -m kj "$@"

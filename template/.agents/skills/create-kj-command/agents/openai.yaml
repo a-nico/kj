@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create KJ Command"
+  short_description: "Add or modify project-local KJ commands"
+  default_prompt: "Use $create-kj-command to add or update a project-local KJ command."

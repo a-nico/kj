@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+starting_dir=$(pwd -P)
+current_dir=$starting_dir
+
+while :; do
+    if [ -x "$current_dir/kj/bin/kj" ]; then
+        exec "$current_dir/kj/bin/kj" "$@"
+    fi
+
+    [ "$current_dir" != / ] || break
+    current_dir=$(dirname -- "$current_dir")
+done
+
+printf 'kj: no initialized project found from %s\n' "$starting_dir" >&2
+printf 'Run kj inside a project containing an executable kj/bin/kj.\n' >&2
+exit 1
